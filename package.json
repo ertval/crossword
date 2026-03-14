@@ -1,0 +1,10 @@
+{
+  "name": "crossword-solver",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Crossword puzzle solver using constraint-based backtracking",
+  "main": "crosswordSolver.js",
+  "scripts": {
+    "test": "node crosswordSolver.test.js"
+  }
+}
