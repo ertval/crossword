@@ -37,51 +37,55 @@ The function prints `Error` when:
 
 ### `main.js` — Unified CLI Runner
 
-`main.js` is the single entry point for all modes. Every solve displays a **⏱ elapsed time** (in ms or s) beneath the solved grid.
+Every display mode shows words first, then the numbered puzzle and solved grid **side by side**, with dimensions and a **⏱ elapsed time** below.
 
-#### 1. Run a specific audit case (1–12)
-
-Show the numbered input grid, words, solved output, and timing for one case:
+#### Run a specific audit case
 
 ```bash
-node main.js 1
+node main.js audit 1          # display audit case 1
+node main.js audit all        # display all 12 audit cases
+node main.js 3                # shorthand: same as 'audit 3'
+node main.js all              # shorthand: same as 'audit all'
 ```
 
-#### 2. Run all 12 audit cases sequentially
+#### Run a specific edge case
 
 ```bash
-node main.js all
+node main.js edge 6           # display edge case 6 (hard 4×4 puzzle)
+node main.js edge 7           # display edge case 7 (hard 5×5 puzzle)
+node main.js edge all         # display all 7 edge cases
 ```
 
-#### 3. Run the full automated test suite (17 assertions)
+#### Run the full automated test suite (19 assertions)
 
 ```bash
 node main.js test
-```
-
-Or via npm:
-
-```bash
+# or
 npm test
 ```
 
-#### 4. Solve a puzzle from a JSON file
+#### Solve from a file
+
+`file` auto-detects the JSON format:
 
 ```bash
-node main.js file sample.json
-node main.js file path/to/my-puzzle.json
+node main.js file sample.json              # single-puzzle format
+node main.js file edge.test.json           # run all cases in array
+node main.js file edge.test.json 7         # run case 7 from array
+node main.js file audit.test.json all      # run all audit cases
+node main.js file my-puzzles.json 3        # run case 3 from any file
 ```
 
-**Puzzle file format** (`JSON`):
-
+**Single-puzzle format:**
 ```json
-{
-  "puzzle": "2001\n0..0\n1000\n0..0",
-  "words": ["casa", "alan", "ciao", "anta"]
-}
+{ "puzzle": "2001\n0..0\n1000\n0..0", "words": ["casa", "alan", "ciao", "anta"] }
 ```
 
-A ready-to-use example is included: [`sample.json`](./sample.json) (the 11×11 food puzzle).
+**Test-array format** (used by `audit.test.json` and `edge.test.json`):
+```json
+[{ "id": 1, "name": "My test", "puzzle": "...", "words": [...], "expected": "..." }]
+```
+
 
 ---
 
@@ -111,10 +115,12 @@ All test data is loaded from the two JSON files. Sections are dynamically counte
 | 1–4 | `audit.test.json` | ✅ Valid | All four audit valid-output cases |
 | 5–12 | `audit.test.json` | ❌ Error | All eight audit error cases |
 | 13 | `edge.test.json` | 🔬 Edge | Null puzzle |
-| 14 | `edge.test.json` | 🔬 Edge | Null (simulates undefined — JSON has no `undefined`) |
+| 14 | `edge.test.json` | 🔬 Edge | Null (simulates undefined) |
 | 15 | `edge.test.json` | 🔬 Edge | Empty word list |
 | 16 | `edge.test.json` | 🔬 Edge | Word list with non-string element |
 | 17 | `edge.test.json` | 🔬 Edge | Word list with empty string element |
+| 18 | `edge.test.json` | 💪 Hard | Hard 4×4 — anagram-like words (high backtracking) |
+| 19 | `edge.test.json` | 💪 Hard | Hard 5×5 — 5 intersecting words (deep backtracking) |
 
 ---
 
@@ -136,10 +142,10 @@ The solver uses a **constraint-based backtracking** approach:
 ```
 crossword/
 ├── crosswordSolver.js               # Core solver function (ES Module export)
-├── main.js                          # Unified CLI: audit runner + file solver + test suite
-├── audit.test.json                  # 12 audit.md test cases with expected outputs (loaded by main.js)
-├── edge.test.json                   # 5 additional edge cases with expected outputs (loaded by main.js)
-├── sample.json                      # Example puzzle file for `node main.js file sample.json`
+├── main.js                          # Unified CLI: audit/edge/file subcommands + test suite
+├── audit.test.json                  # 12 audit.md cases with expected outputs
+├── edge.test.json                   # 7 edge + hard cases with expected outputs
+├── sample.json                      # Single-puzzle example for `node main.js file sample.json`
 ├── audit.md                         # Official project audit specification
 ├── crosswordSolver_explanation.md   # Detailed Go-to-JS onboarding & architecture guide
 ├── package.json                     # Project config (type: module, npm test → main.js test)

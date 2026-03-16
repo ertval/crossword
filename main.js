@@ -4,17 +4,17 @@ import { fileURLToPath } from 'url';
 import crosswordSolver from './crosswordSolver.js';
 
 // ═══════════════════════════════════════════════════════════════════════
-//  LOAD TEST DATA FROM JSON FILES AT STARTUP
+//  LOAD BUILT-IN TEST FILES
 // ═══════════════════════════════════════════════════════════════════════
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 
 /**
- * @typedef {{ id?: number, name: string, puzzle: *, words: *, expected: string, note?: string }} TestCase
+ * @typedef {{ id: number, name: string, puzzle: *, words: *, expected: string, note?: string }} TestCase
  */
 
 /**
- * Load and parse a JSON file relative to this script's directory.
+ * Load and JSON-parse a file relative to this script's directory.
  *
  * @param {string} filename
  * @returns {TestCase[]}
@@ -22,41 +22,22 @@ const __dir = dirname(fileURLToPath(import.meta.url));
 const loadJSON = (filename) =>
   JSON.parse(readFileSync(resolve(__dir, filename), 'utf-8'));
 
-/** @type {TestCase[]} - 12 cases directly from audit.md */
+/** @type {TestCase[]} */
 const auditCases = loadJSON('audit.test.json');
 
-/** @type {TestCase[]} - 5 additional edge cases */
+/** @type {TestCase[]} */
 const edgeCases = loadJSON('edge.test.json');
 
 // ═══════════════════════════════════════════════════════════════════════
 //  SHARED UTILITIES
 // ═══════════════════════════════════════════════════════════════════════
 
-/**
- * Format elapsed milliseconds as a terse human-readable string.
- * < 1 000 ms → "142.30 ms"   ≥ 1 000 ms → "1.24 s"
- *
- * @param {number} ms
- * @returns {string}
- */
+/** @param {number} ms @returns {string} */
 const formatElapsed = (ms) =>
   ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(2)} ms`;
 
 /**
- * Run the solver, printing directly to stdout, and return elapsed ms.
- *
- * @param {*} puzzle
- * @param {*} words
- * @returns {number}
- */
-const solveAndTime = (puzzle, words) => {
-  const t0 = performance.now();
-  crosswordSolver(puzzle, words);
-  return performance.now() - t0;
-};
-
-/**
- * Run the solver silently and return its captured console.log output.
+ * Run the solver silently and return its console.log output as a string.
  *
  * @param {*} puzzle
  * @param {*} words
@@ -72,11 +53,12 @@ const captureOutput = (puzzle, words) => {
 };
 
 // ═══════════════════════════════════════════════════════════════════════
-//  MODE 1 — Interactive display: node main.js <id> | all
+//  DISPLAY — side-by-side puzzle / solved layout
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
- * Pretty-print one case's input, live solver output, and elapsed time.
+ * Pretty-print: words first, then numbered puzzle | solved grid side by side,
+ * then grid dimensions and elapsed time below.
  *
  * @param {string} title
  * @param {*} puzzle
@@ -89,59 +71,103 @@ const printCaseBlock = (title, puzzle, words, label = '') => {
   console.log(`\x1b[33m${title}\x1b[0m`);
   console.log('\x1b[90m─────────────────────────────────────────\x1b[0m');
 
-  if (typeof puzzle === 'string' && puzzle.length > 0) {
-    const rows = puzzle.split('\n');
-    const dims = `${rows.length} rows × ${rows[0].length} cols`;
-    console.log(`\x1b[90m[Input Puzzle — numbered grid (${dims})  digits = word-start count  ·  dots = blocked cell]\x1b[0m`);
-    for (const row of rows) console.log(`\x1b[90m  ${row}\x1b[0m`);
-  } else {
-    console.log(`\x1b[90m[Input Puzzle]\x1b[0m ${JSON.stringify(puzzle)}`);
-  }
-
+  // ── Words ───────────────────────────────────────────────────────────
   const wordsDisplay = Array.isArray(words)
     ? `[ ${words.join(', ')} ]  (${words.length} words)`
     : String(words);
-  console.log(`\n\x1b[90m[Input Words]\x1b[0m ${wordsDisplay}`);
+  console.log(`\x1b[90m[Input Words]\x1b[0m  ${wordsDisplay}\n`);
 
-  console.log(`\n\x1b[32m── Solved ────────────────────────────────\x1b[0m`);
-  const elapsed = solveAndTime(puzzle, words);
-  console.log(`\x1b[90m⏱  ${formatElapsed(elapsed)}\x1b[0m`);
+  // ── Side-by-side: [Input Puzzle] │ [Solved] ─────────────────────────
+  if (typeof puzzle === 'string' && puzzle.length > 0) {
+    const puzzleRows = puzzle.split('\n');
+
+    const t0 = performance.now();
+    const solvedOutput = captureOutput(puzzle, words);
+    const elapsed = performance.now() - t0;
+
+    const solvedRows = solvedOutput.split('\n');
+    const maxRows = Math.max(puzzleRows.length, solvedRows.length);
+    const isError = solvedOutput === 'Error';
+    const leftWidth = Math.max(...puzzleRows.map((r) => r.length), '[Input Puzzle]'.length) + 4;
+
+    console.log(`\x1b[90m  ${'[Input Puzzle]'.padEnd(leftWidth)} │\x1b[0m  \x1b[32m[Solved]\x1b[0m`);
+    console.log(`\x1b[90m  ${'─'.repeat(leftWidth + 1)}┼${'─'.repeat(leftWidth)}\x1b[0m`);
+
+    for (let i = 0; i < maxRows; i++) {
+      const leftCell  = (puzzleRows[i] ?? '').padEnd(leftWidth);
+      const rightCell = solvedRows[i] ?? '';
+      console.log(`\x1b[90m  ${leftCell} │\x1b[0m  ${isError ? '\x1b[31m' : '\x1b[97m'}${rightCell}\x1b[0m`);
+    }
+
+    const dims = `${puzzleRows.length} rows × ${puzzleRows[0].length} cols`;
+    console.log(`\n\x1b[90m  Grid: ${dims}  ·  digits = word-start count  ·  dots = blocked cell\x1b[0m`);
+    console.log(`\x1b[90m  ⏱  ${formatElapsed(elapsed)}\x1b[0m`);
+  } else {
+    console.log(`\x1b[90m[Input Puzzle]\x1b[0m  ${JSON.stringify(puzzle)}`);
+    const t0 = performance.now();
+    const solvedOutput = captureOutput(puzzle, words);
+    const elapsed = performance.now() - t0;
+    console.log(`\x1b[90m[Solved]\x1b[0m  \x1b[31m${solvedOutput}\x1b[0m`);
+    console.log(`\x1b[90m  ⏱  ${formatElapsed(elapsed)}\x1b[0m`);
+  }
+
   console.log('\x1b[36m═══════════════════════════════════════════\x1b[0m');
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+//  GENERALISED CASE RUNNER — works for any TestCase[] list
+// ═══════════════════════════════════════════════════════════════════════
+
 /**
- * Run a single audit case by its ID.
+ * Display one (`idArg` = number) or all (`idArg` = 'all') cases from a list.
  *
- * @param {number} id
+ * @param {TestCase[]} cases
+ * @param {string} idArg  - A numeric id string or 'all'.
+ * @param {string} prefix - Label prefix shown in the title, e.g. 'Audit' or 'Edge'.
  */
-const runAuditCase = (id) => {
-  const tc = auditCases.find((c) => c.id === id);
-  if (!tc) {
-    console.error(`\x1b[31m❌ Audit case ${id} not found. Valid range: 1–${auditCases.length}.\x1b[0m`);
+const runCases = (cases, idArg = 'all', prefix) => {
+  if (idArg.toLowerCase() === 'all') {
+    for (const tc of cases) {
+      printCaseBlock(`${prefix} ${tc.id}: ${tc.name}`, tc.puzzle, tc.words);
+    }
     return;
   }
-  printCaseBlock(tc.name, tc.puzzle, tc.words);
+
+  const num = Number.parseInt(idArg, 10);
+  if (Number.isNaN(num)) {
+    console.error(`\x1b[31m❌ Invalid id "${idArg}". Use a number or "all".\x1b[0m`);
+    process.exit(1);
+  }
+
+  const tc = cases.find((c) => c.id === num);
+  if (!tc) {
+    const validIds = cases.map((c) => c.id).join(', ');
+    console.error(`\x1b[31m❌ Case ${num} not found in ${prefix} cases. Valid IDs: ${validIds}\x1b[0m`);
+    process.exit(1);
+  }
+
+  printCaseBlock(`${prefix} ${tc.id}: ${tc.name}`, tc.puzzle, tc.words);
 };
 
 // ═══════════════════════════════════════════════════════════════════════
-//  MODE 2 — Automated test suite: node main.js test
+//  TEST SUITE — assertion mode
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
- * Assert one test case against its expected output, mutating `state`.
- *
  * @param {{ passed: number, failed: number, failures: object[] }} state
  * @param {TestCase} tc
+ * @param {string} label
  */
-const assertCase = (state, tc) => {
+const assertCase = (state, tc, label) => {
   const output = captureOutput(tc.puzzle, tc.words);
+  const displayName = `${label}: ${tc.name}`;
   if (output === tc.expected) {
     state.passed++;
-    console.log(`  \x1b[32m✓\x1b[0m ${tc.name}`);
+    console.log(`  \x1b[32m✓\x1b[0m ${displayName}`);
   } else {
     state.failed++;
-    state.failures.push(tc);
-    console.log(`  \x1b[31m✗\x1b[0m ${tc.name}`);
+    state.failures.push({ displayName, expected: tc.expected, output });
+    console.log(`  \x1b[31m✗\x1b[0m ${displayName}`);
     console.log(`    \x1b[90mExpected: ${JSON.stringify(tc.expected)}\x1b[0m`);
     console.log(`    \x1b[91mGot:      ${JSON.stringify(output)}\x1b[0m`);
   }
@@ -149,21 +175,18 @@ const assertCase = (state, tc) => {
 
 const runTestSuite = () => {
   const state = { passed: 0, failed: 0, failures: [] };
+  const valid = auditCases.filter((c) => c.expected !== 'Error');
+  const errors = auditCases.filter((c) => c.expected === 'Error');
 
-  // Audit cases — split by those with a valid expected grid vs "Error"
-  const validCases = auditCases.filter((c) => c.expected !== 'Error');
-  const errorCases = auditCases.filter((c) => c.expected === 'Error');
+  console.log(`\n\x1b[33m━━━ Valid Puzzles (${valid.length} audit cases) ━━━\x1b[0m`);
+  for (const tc of valid)  assertCase(state, tc, `Audit ${tc.id}`);
 
-  console.log(`\n\x1b[33m━━━ Valid Puzzles (${validCases.length} cases) ━━━\x1b[0m`);
-  for (const tc of validCases) assertCase(state, tc);
+  console.log(`\n\x1b[33m━━━ Error Cases (${errors.length} audit cases) ━━━\x1b[0m`);
+  for (const tc of errors) assertCase(state, tc, `Audit ${tc.id}`);
 
-  console.log(`\n\x1b[33m━━━ Error Cases from audit.md (${errorCases.length} cases) ━━━\x1b[0m`);
-  for (const tc of errorCases) assertCase(state, tc);
+  console.log(`\n\x1b[33m━━━ Edge Cases (${edgeCases.length} cases) ━━━\x1b[0m`);
+  for (const tc of edgeCases) assertCase(state, tc, `Edge ${tc.id}`);
 
-  console.log(`\n\x1b[33m━━━ Additional Edge Cases (${edgeCases.length} cases) ━━━\x1b[0m`);
-  for (const tc of edgeCases) assertCase(state, tc);
-
-  // Summary
   const total = state.passed + state.failed;
   const allOk = state.failed === 0;
   const colour = allOk ? '\x1b[32m' : '\x1b[31m';
@@ -174,20 +197,24 @@ const runTestSuite = () => {
 
   if (state.failures.length > 0) {
     console.log('\n\x1b[31mFailed tests:\x1b[0m');
-    for (const f of state.failures) console.log(`  • ${f.name}`);
+    for (const f of state.failures) console.log(`  • ${f.displayName}`);
   }
 
   process.exit(allOk ? 0 : 1);
 };
 
 // ═══════════════════════════════════════════════════════════════════════
-//  MODE 3 — Solve from a puzzle JSON file: node main.js file <path>
+//  FILE MODE — single puzzle OR generic test array JSON
 // ═══════════════════════════════════════════════════════════════════════
 
 /**
+ * Solve a single `{ puzzle, words }` file, or run cases from a
+ * `[{ id, name, puzzle, words, expected }]` array file.
+ *
  * @param {string} filePath
+ * @param {string} [idArg] - Optional case id or 'all' (array files only).
  */
-const runFromFile = (filePath) => {
+const runFromFile = (filePath, idArg) => {
   let raw;
   try {
     raw = readFileSync(filePath, 'utf-8');
@@ -196,21 +223,39 @@ const runFromFile = (filePath) => {
     process.exit(1);
   }
 
-  let puzzle, words;
+  let parsed;
   try {
-    ({ puzzle, words } = JSON.parse(raw));
+    parsed = JSON.parse(raw);
   } catch {
-    console.error('\x1b[31m❌ Invalid JSON. Expected: { "puzzle": "...", "words": ["..."] }\x1b[0m');
+    console.error('\x1b[31m❌ File is not valid JSON.\x1b[0m');
     process.exit(1);
   }
 
-  if (typeof puzzle !== 'string' || !Array.isArray(words)) {
-    console.error('\x1b[31m❌ JSON must have string "puzzle" and array "words".\x1b[0m');
-    process.exit(1);
+  const filename = filePath.replace(/.*[/\\]/, '').replace(/\.json$/i, '');
+
+  // ── Array format: [{ id, name, puzzle, words, expected }] ────────────
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      console.error('\x1b[31m❌ Test array is empty.\x1b[0m');
+      process.exit(1);
+    }
+    runCases(parsed, idArg ?? 'all', filename);
+    return;
   }
 
-  const filename = filePath.replace(/.*[/\\]/, '');
-  printCaseBlock(`File: ${filename}`, puzzle, words, `file: ${filePath}`);
+  // ── Single-puzzle format: { puzzle, words } ───────────────────────────
+  if (typeof parsed.puzzle === 'string' && Array.isArray(parsed.words)) {
+    if (idArg) {
+      console.error('\x1b[33m⚠  id argument ignored — file contains a single puzzle, not an array.\x1b[0m');
+    }
+    printCaseBlock(`File: ${filename}`, parsed.puzzle, parsed.words, `file: ${filePath}`);
+    return;
+  }
+
+  console.error('\x1b[31m❌ Unrecognised JSON format.\x1b[0m');
+  console.error('   Expected: { "puzzle": "...", "words": [...] }');
+  console.error('         or: [{ "id": 1, "name": "...", "puzzle": "...", "words": [...] }]');
+  process.exit(1);
 };
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -218,63 +263,74 @@ const runFromFile = (filePath) => {
 // ═══════════════════════════════════════════════════════════════════════
 
 const printHelp = () => {
+  const auditIds = `1–${auditCases.length}`;
+  const edgeIds  = `1–${edgeCases.length}`;
+  const total    = auditCases.length + edgeCases.length;
+
   console.log(`
 \x1b[32m[ crosswordSolver — Unified CLI Runner ]\x1b[0m
 
 \x1b[33mUsage:\x1b[0m
-  node main.js \x1b[36m<id>\x1b[0m               Run a specific audit case (1–${auditCases.length}) with input, output, and timing
-  node main.js \x1b[36mall\x1b[0m               Run all ${auditCases.length} audit cases sequentially
-  node main.js \x1b[36mtest\x1b[0m              Run the full test suite (${auditCases.length + edgeCases.length} assertions, pass/fail report)
-  node main.js \x1b[36mfile <path>\x1b[0m       Solve a puzzle from a JSON file
+  node main.js \x1b[36maudit  <id|all>\x1b[0m      Display audit case(s)   (IDs ${auditIds})
+  node main.js \x1b[36medge   <id|all>\x1b[0m      Display edge case(s)    (IDs ${edgeIds})
+  node main.js \x1b[36mfile   <path> [id|all]\x1b[0m  Solve single puzzle or run JSON test array
+  node main.js \x1b[36mtest\x1b[0m                 Run full assertion suite (${total} cases, pass/fail report)
 
-\x1b[33mPuzzle file format (JSON):\x1b[0m
-  {
-    "puzzle": "2001\\n0..0\\n1000\\n0..0",
-    "words": ["casa", "alan", "ciao", "anta"]
-  }
+\x1b[33mShorthands:\x1b[0m
+  node main.js \x1b[36m<number>\x1b[0m             Same as: audit <number>
+  node main.js \x1b[36mall\x1b[0m                  Same as: audit all
 
-\x1b[33mTest data files:\x1b[0m
-  audit.test.json   — ${auditCases.length} cases from audit.md (with expected outputs)
-  edge.test.json    — ${edgeCases.length} additional edge cases
+\x1b[33mJSON test-array format:\x1b[0m
+  [{ "id": 1, "name": "...", "puzzle": "...", "words": [...], "expected": "..." }]
+
+\x1b[33mSingle-puzzle file format:\x1b[0m
+  { "puzzle": "2001\\n0..0\\n1000\\n0..0", "words": ["casa", "alan", "ciao", "anta"] }
+
+\x1b[33mBuilt-in test files:\x1b[0m
+  audit.test.json   — ${auditCases.length} cases from audit.md
+  edge.test.json    — ${edgeCases.length} additional edge + hard cases
+  sample.json       — single-puzzle example
 
 \x1b[33mExamples:\x1b[0m
-  node main.js 1
-  node main.js all
-  node main.js test
+  node main.js audit 3
+  node main.js audit all
+  node main.js edge 6
+  node main.js edge all
   node main.js file sample.json
+  node main.js file edge.test.json 7
+  node main.js test
 `);
 };
 
 const main = () => {
-  const [,, arg, extra] = process.argv;
+  const [,, arg, extra, extra2] = process.argv;
 
   if (!arg) { printHelp(); return; }
 
   const lower = arg.toLowerCase();
 
-  if (lower === 'test') { runTestSuite(); return; }
-
-  if (lower === 'all') {
-    for (const c of auditCases) runAuditCase(c.id);
-    return;
-  }
-
+  // ── Named subcommands ───────────────────────────────────────────────
+  if (lower === 'audit') { runCases(auditCases, extra ?? 'all', 'Audit'); return; }
+  if (lower === 'edge')  { runCases(edgeCases,  extra ?? 'all', 'Edge');  return; }
+  if (lower === 'test')  { runTestSuite(); return; }
   if (lower === 'file') {
     if (!extra) {
-      console.error('\x1b[31m❌ Please provide a file path: node main.js file <path>\x1b[0m');
+      console.error('\x1b[31m❌ Please provide a file path: node main.js file <path> [id|all]\x1b[0m');
       process.exit(1);
     }
-    runFromFile(extra);
+    runFromFile(extra, extra2);
     return;
   }
+
+  // ── Backward-compat shorthands ──────────────────────────────────────
+  if (lower === 'all') { runCases(auditCases, 'all', 'Audit'); return; }
 
   const num = Number.parseInt(arg, 10);
   if (Number.isNaN(num) || num < 1 || num > auditCases.length) {
-    console.error(`\x1b[31m❌ Invalid argument. Provide a number (1–${auditCases.length}), "all", "test", or "file <path>".\x1b[0m`);
+    console.error(`\x1b[31m❌ Unknown command "${arg}". Run without arguments to see usage.\x1b[0m`);
     process.exit(1);
   }
-
-  runAuditCase(num);
+  runCases(auditCases, arg, 'Audit');
 };
 
 main();

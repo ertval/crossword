@@ -1,5 +1,6 @@
 [
   {
+    "id": 1,
     "name": "Null puzzle",
     "note": "typeof null === 'object', fails the string check",
     "puzzle": null,
@@ -7,6 +8,7 @@
     "expected": "Error"
   },
   {
+    "id": 2,
     "name": "Null puzzle simulating undefined input",
     "note": "JSON has no 'undefined' — null models any non-string non-number invalid input. Both null and undefined fail typeof puzzle !== 'string'.",
     "puzzle": null,
@@ -14,12 +16,14 @@
     "expected": "Error"
   },
   {
+    "id": 3,
     "name": "Empty word list",
     "puzzle": "2001\n0..0\n1000\n0..0",
     "words": [],
     "expected": "Error"
   },
   {
+    "id": 4,
     "name": "Word list with non-string element",
     "note": "Mixed-type array: number 123 inside is caught by words.some(w => typeof w !== 'string')",
     "puzzle": "2001\n0..0\n1000\n0..0",
@@ -27,10 +31,27 @@
     "expected": "Error"
   },
   {
+    "id": 5,
     "name": "Word list with empty string element",
     "note": "Empty string passes typeof check but fails the w.length === 0 guard",
     "puzzle": "2001\n0..0\n1000\n0..0",
     "words": ["casa", "", "ciao", "anta"],
     "expected": "Error"
+  },
+  {
+    "id": 6,
+    "name": "Hard puzzle — 4×4 with high-backtracking anagram-like words",
+    "note": "All 4 words share many letters (s,i,n,e,o,t,l). The solver must explore many branches before finding spin/tone/site/noel as the unique assignment.",
+    "puzzle": "2001\n0..0\n1000\n0..0",
+    "words": ["spin", "tone", "site", "noel"],
+    "expected": "spin\ni..o\ntone\ne..l"
+  },
+  {
+    "id": 7,
+    "name": "Hard puzzle — 5×5 with 5 intersecting words forcing deep backtracking",
+    "note": "5 slots (3 horizontal + 2 vertical). Words share many common substrings (pines/arche/trail/plait/steal), maximising the backtracking search space.",
+    "puzzle": "20001\n0...0\n10000\n0...0\n10000",
+    "words": ["pines", "arche", "trail", "plait", "steal"],
+    "expected": "pines\nl...t\narche\ni...a\ntrail"
   }
 ]
