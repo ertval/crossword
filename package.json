@@ -5,6 +5,6 @@
   "description": "Crossword puzzle solver using constraint-based backtracking",
   "main": "crosswordSolver.js",
   "scripts": {
-    "test": "node crosswordSolver.test.js"
+    "test": "node main.js test"
   }
 }
