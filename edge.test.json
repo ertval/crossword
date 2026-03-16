@@ -1,0 +1,36 @@
+[
+  {
+    "name": "Null puzzle",
+    "note": "typeof null === 'object', fails the string check",
+    "puzzle": null,
+    "words": ["casa"],
+    "expected": "Error"
+  },
+  {
+    "name": "Null puzzle simulating undefined input",
+    "note": "JSON has no 'undefined' — null models any non-string non-number invalid input. Both null and undefined fail typeof puzzle !== 'string'.",
+    "puzzle": null,
+    "words": ["casa"],
+    "expected": "Error"
+  },
+  {
+    "name": "Empty word list",
+    "puzzle": "2001\n0..0\n1000\n0..0",
+    "words": [],
+    "expected": "Error"
+  },
+  {
+    "name": "Word list with non-string element",
+    "note": "Mixed-type array: number 123 inside is caught by words.some(w => typeof w !== 'string')",
+    "puzzle": "2001\n0..0\n1000\n0..0",
+    "words": ["casa", 123, "ciao", "anta"],
+    "expected": "Error"
+  },
+  {
+    "name": "Word list with empty string element",
+    "note": "Empty string passes typeof check but fails the w.length === 0 guard",
+    "puzzle": "2001\n0..0\n1000\n0..0",
+    "words": ["casa", "", "ciao", "anta"],
+    "expected": "Error"
+  }
+]

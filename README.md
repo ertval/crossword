@@ -37,11 +37,11 @@ The function prints `Error` when:
 
 ### `main.js` — Unified CLI Runner
 
-`main.js` is the single entry point for both interactive audit testing and automated suite testing. It replaces the old `crosswordSolver.test.js`.
+`main.js` is the single entry point for all modes. Every solve displays a **⏱ elapsed time** (in ms or s) beneath the solved grid.
 
 #### 1. Run a specific audit case (1–12)
 
-Show full visible input and live output for a single case from `audit.md`:
+Show the numbered input grid, words, solved output, and timing for one case:
 
 ```bash
 node main.js 1
@@ -55,8 +55,6 @@ node main.js all
 
 #### 3. Run the full automated test suite (17 assertions)
 
-Run all cases (audit + edge cases) with pass/fail reporting and exit code:
-
 ```bash
 node main.js test
 ```
@@ -66,6 +64,24 @@ Or via npm:
 ```bash
 npm test
 ```
+
+#### 4. Solve a puzzle from a JSON file
+
+```bash
+node main.js file sample.json
+node main.js file path/to/my-puzzle.json
+```
+
+**Puzzle file format** (`JSON`):
+
+```json
+{
+  "puzzle": "2001\n0..0\n1000\n0..0",
+  "words": ["casa", "alan", "ciao", "anta"]
+}
+```
+
+A ready-to-use example is included: [`sample.json`](./sample.json) (the 11×11 food puzzle).
 
 ---
 
@@ -88,17 +104,17 @@ npm test
 
 ### Full Test Suite Coverage (`node main.js test`)
 
-Runs **17 assertions** across three sections:
+All test data is loaded from the two JSON files. Sections are dynamically counted at runtime.
 
-| # | Category | Description |
-|---|----------|-------------|
-| 1–4 | ✅ Valid | All four audit valid-output cases |
-| 5–12 | ❌ Error | All eight audit error cases |
-| 13 | 🔬 Edge | Null puzzle |
-| 14 | 🔬 Edge | Undefined puzzle |
-| 15 | 🔬 Edge | Empty word list |
-| 16 | 🔬 Edge | Word list with non-string element |
-| 17 | 🔬 Edge | Word list with empty string element |
+| # | File | Category | Description |
+|---|------|----------|-------------|
+| 1–4 | `audit.test.json` | ✅ Valid | All four audit valid-output cases |
+| 5–12 | `audit.test.json` | ❌ Error | All eight audit error cases |
+| 13 | `edge.test.json` | 🔬 Edge | Null puzzle |
+| 14 | `edge.test.json` | 🔬 Edge | Null (simulates undefined — JSON has no `undefined`) |
+| 15 | `edge.test.json` | 🔬 Edge | Empty word list |
+| 16 | `edge.test.json` | 🔬 Edge | Word list with non-string element |
+| 17 | `edge.test.json` | 🔬 Edge | Word list with empty string element |
 
 ---
 
@@ -120,8 +136,11 @@ The solver uses a **constraint-based backtracking** approach:
 ```
 crossword/
 ├── crosswordSolver.js               # Core solver function (ES Module export)
-├── main.js                          # Unified CLI: audit runner + test suite
-├── audit.md                         # Official project audit test cases
+├── main.js                          # Unified CLI: audit runner + file solver + test suite
+├── audit.test.json                  # 12 audit.md test cases with expected outputs (loaded by main.js)
+├── edge.test.json                   # 5 additional edge cases with expected outputs (loaded by main.js)
+├── sample.json                      # Example puzzle file for `node main.js file sample.json`
+├── audit.md                         # Official project audit specification
 ├── crosswordSolver_explanation.md   # Detailed Go-to-JS onboarding & architecture guide
 ├── package.json                     # Project config (type: module, npm test → main.js test)
 ├── AGENTS.md                        # Development guidelines (Modern JS 2026)
